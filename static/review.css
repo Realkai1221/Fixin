@@ -1,0 +1,53 @@
+.fx-review {
+  display:grid;
+  container-type:inline-size;
+  grid-template-columns:minmax(0,1fr);
+  gap:11px;
+  color:var(--ink);
+  font-size:14px;
+  overflow-wrap:anywhere;
+}
+.fx-highlights {display:flex; gap:7px; flex-wrap:wrap}
+.fx-highlights div {flex:1 1 auto; padding:5px 8px; border-left:2px solid #83c8b9}
+.fx-highlights dt {font-size:12px; color:var(--sub)}
+.fx-highlights dd {font-size:14px; font-weight:600; font-variant-numeric:tabular-nums}
+.fx-review .fx-axes {
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px;
+  align-items:flex-end;
+  color:var(--sub);
+  font-size:13px;
+}
+.fx-axes label {flex:1 1 94px; min-width:0}
+.fx-axes select {margin-top:3px; height:38px; padding-block:6px}
+.fx-axes .btn {min-height:38px; font-size:13px; padding:6px 10px}
+.fx-review .btn:disabled {opacity:.55; cursor:not-allowed}
+.fx-review .fx-cautions {
+  padding:8px 11px;
+  background:#fff6e5;
+  color:#764e0b;
+  border-radius:8px;
+  font-size:13px;
+}
+.fx-review details {color:var(--sub); font-size:13px}
+.fx-review details summary {color:var(--green); font-weight:550}
+.fx-review details p {margin-top:6px}
+.fx-review details .pre {
+  overflow:auto;
+  max-height:10em;
+  padding:9px;
+  color:var(--ink);
+  background:var(--paper);
+  border:1px solid var(--line);
+  border-radius:8px;
+}
+.fx-review textarea,.fx-review [data-count] {font-variant-numeric:tabular-nums}
+.fx-review .plain {min-height:40px; padding-inline:7px}
+@container (max-width:365px) {
+  .fx-review .fx-axes {
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(min(100%,128px),1fr));
+  }
+  .fx-axes .btn {grid-column:1/-1}
+}

@@ -9,7 +9,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import Session
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from . import attachments, auth, extraction, models, workflow
+from . import __version__, attachments, auth, dictation, extraction, intake, models, workflow
 from .db import Base, ROOT, engine, get_db
 from .diagnose import Question, diagnose
 from .library import DATA, DOCUMENTS, has_manual, load_json, load_sources, sources, statistics
@@ -24,10 +24,10 @@ async def lifespan(app):
     engine.dispose()
 
 
-app = FastAPI(title="Fixin", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+app = FastAPI(title="Fixin", version=__version__, lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1"] +
                    [x for x in os.getenv("FIXIN_EXTRA_HOSTS", "").split(",") if x])
-for module in (auth, workflow, attachments, extraction):
+for module in (auth, workflow, attachments, extraction, intake, dictation):
     app.include_router(module.router)
 
 manual_text = load_json(DATA / "manual-text.json") if (DATA / "manual-text.json").exists() else {}
@@ -42,11 +42,13 @@ async def protect(request: Request, call_next):
         if request.headers.get("sec-fetch-site") == "cross-site":
             return JSONResponse({"detail": "不允许跨站写入。"}, 403)
         length = request.headers.get("content-length", "")
-        if not length.isdigit() or len(length) > 10 or int(length) > 6 * 1024 * 1024:
+        if (len(request.headers.getlist("content-length")) != 1 or not length.isascii()
+                or not length.isdigit() or len(length) > 10 or int(length) > 6 * 1024 * 1024):
             return JSONResponse({"detail": "请检查请求大小。"}, 413)
     response = await call_next(request)
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["Permissions-Policy"] = "microphone=(self)"
     response.headers["X-Frame-Options"] = "SAMEORIGIN"
     if request.url.path.startswith("/api/"):
         response.headers["Cache-Control"] = "no-store"
@@ -65,7 +67,7 @@ async def invalid_input(request, exc):
 
 @app.get("/api/info")
 def info(user=Depends(auth.optional_user), db: Session = Depends(get_db)):
-    return {"name": "Fixin", "llm": models.info(), "counts": statistics(sources(db, user is not None)),
+    return {"name": "Fixin", "version": __version__, "llm": models.info(), "counts": statistics(sources(db, user is not None)),
             "pages": {key: len(pages) for key, pages in manual_text.items() if pages and has_manual(key)}}
 
 
@@ -103,9 +105,16 @@ def manual(instrument: str):
 
 @app.post("/api/ask")
 def ask(question: Question, user=Depends(auth.optional_user), db: Session = Depends(get_db)):
-    if models.info()["external"] and question.allow_external and not user:
+    if question.observations:
+        question.allow_external = False
+    if question.allow_external and not user and models.info()["external"]:
         raise HTTPException(401, "请登录后使用外部模型。")
     return diagnose(question, sources(db, user is not None))
+
+
+@app.get("/examples/waveform.csv")
+def waveform_example():
+    return FileResponse(ROOT / "examples" / "waveform.csv", media_type="text/csv")
 
 
 @app.get("/")

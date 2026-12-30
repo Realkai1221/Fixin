@@ -212,3 +212,9 @@ dialog details .stack{margin-top:12px}
   .actions .primary{padding-inline:13px}
   .actions .plain{font-size:13px}
 }
+
+/* The adjacent example stays compact when a long observation is being reviewed. */
+.help-grid>.example{align-self:start}
+.report dl{margin-top:16px;font-size:14px}
+.report .fact dd{min-width:0}
+.toolbar:has(#read-aloud[hidden]):has(#stop-reading[hidden]){display:none}

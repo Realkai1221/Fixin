@@ -6,6 +6,24 @@ The interface and case summaries are in Simplified Chinese. Search supports Chin
 
 [中文使用说明](#中文使用说明) · [Source catalog](data/SOURCES.md) · [Structured records](data/library.json)
 
+## Phase 4 · Multimodal diagnosis
+
+**Version 0.4.0** adds a review step between importing an observation and using it in an answer. Start with **试用示例数据** on the home screen. Switch between the sampled trace and the spectrum, check the 4 V peak-to-peak reading and 1 kHz peak, then select **确认添加** and **开始排查**. The CSV is synthetic. It cannot establish the generator setting, termination or cause on its own.
+
+| Input | Local processing | What to check |
+| --- | --- | --- |
+| Screen photo or screenshot | Apple Vision on macOS with Swift tools, or an installed Tesseract CLI. Extracts text, supported device codes, settings and errors | Check every channel, minus sign, decimal point and SI prefix. No wiring or visual waveform interpretation |
+| CSV, TXT, JSON or XLSX | Choose X and Y, inspect the chart, sample statistics, linear fit, outlier candidates and frequency spectrum when applicable | Check axis labels and acquisition conditions. A time unit and at least 16 uniformly spaced samples are required for the FFT |
+| LOG or text log | Groups repeated error codes and flags lines for review | Retain only relevant context. An error code alone cannot verify the cause |
+| Spoken description | Optional on-device recognition and unit formatting in English or Mandarin, depending on installed language support | Some units were lost during audio testing. Read and correct the transcript before confirming it |
+
+A question accepts six confirmed notes of up to 900 characters each. Edit or remove a note before submitting. Follow-ups preserve the confirmed notes. Save a text report locally or check the editable ticket draft before sending it to the lab. Cases still require consent and reviewer approval before reuse.
+
+- Use the loopback server. The file inspector accepts one file at a time up to 5 MiB. It processes uploads in memory. The diagnostic request includes only form values and confirmed summaries, and external model selection is disabled when observations are attached. Files explicitly attached to a ticket follow the separate persistent ticket workflow.
+- Use a header such as `time_s,voltage_V`. Specify units in headers and keep measurements numeric. Tables are limited to 100,000 rows, 64 columns and 400,000 cells. Export the first, visible XLSX worksheet as values only. JSON supports rows of records, columns of equal length or row arrays. For paired reference comparisons use equal units, for example `reference (V),measured (V)`.
+- The first Apple OCR or speech request may take a minute to compile. The Mac speech helper needs macOS 26, Swift tools and a supported installed language. Compatible browsers can use their own on-device speech pack. Text entry always remains available. Set `FIXIN_OCR=off` to disable OCR and `FIXIN_DICTATION=off` to disable the Mac speech helper.
+- See [validation results and limits](docs/validation.md), [sample inputs](docs/samples.md), [manufacturer examples](docs/samples-sources.md) and [voice setup](docs/voice.md). The optional [UI test](tests/browser.cjs) uses Node, Playwright and Chromium with a disposable loopback instance on port 18937. Set `FIXIN_TEST_PORT` to override it.
+
 ## Try a diagnosis
 
 Open the waveform example on the home screen with **试试这个问题**. Confirm the setup with **符合**, then select **1 MΩ**. Fixin shows the manufacturer's explanation for a reading near 4 Vpp when the generator is set to 2 Vpp under the example conditions. Repeat with **50 Ω** and compare the result. The second path asks for further review.
@@ -75,5 +93,16 @@ Fixin 是面向物理实验室的本地仪器排障工具。系统按型号和�
 3. 首个注册账号拥有管理员权限，请先自行注册。其他账号默认是实验用户。管理员可在「成员管理」中指定工程师。
 4. 在「仪器手册」中搜索摘要。公开仓库保留原文链接和页码。需要本地全文检索时，可按[资料索引](data/SOURCES.md)放入有权使用的 PDF，并重建索引。
 5. 只提交获准使用的记录。提交人同意共享且工程师或管理员审核通过后，其他登录成员才可检索到案例摘要。公开讨论和教学仿真均有来源标记。
+
+### 第四阶段 · 图片、测量文件与语音
+
+在首页点击「试用示例数据」，可查看合成波形和频谱。核对 4 V 峰峰值与 1 kHz 主频，点击「确认添加」和「开始排查」。继续确认实验条件，比较不同负载下的判断。可在回答下方保存文字报告，或将核对后的摘要交给工程师。
+
+- 图片识别支持 PNG、JPEG、WebP，可提取部分型号、屏幕参数和错误码。请逐项核对单位、负号和通道。系统无法从图片可靠判断接线或波形故障。
+- 每个文件不超过 5 MiB。支持 CSV、TXT、XLSX、JSON 和 LOG。表格建议使用 `time_s,voltage_V` 等带单位的表头。XLSX 请将首张可见工作表放在第一位并只保留数值。计算频谱需要有时间单位的横轴及至少 16 个等间隔样本。离群标记和拟合结果需结合测量条件解释。
+- 中英文听写取决于浏览器或本机已安装的离线语言包。Mac 本地转写需要 macOS 26 和 Swift 编译工具。首次使用本机识别时可能需要等待编译。语音可能丢失单位，请先修改再确认。
+- 分析上传的文件不会自动进入工单。每次排查最多带入 6 条已确认摘要，每条 900 字以内。有摘要时禁用外部模型。手动添加的工单附件会单独保存。
+
+详见[验证结果](docs/validation.md)、[样本与复核](docs/samples.md)、[厂商示例](docs/samples-sources.md)和[语音设置](docs/voice.md)。
 
 本版本适合单个实验室在受控电脑上试用。公开资料中的实验结果尚未由本项目独立复测。

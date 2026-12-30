@@ -1,5 +1,12 @@
-import {api,esc,icon,devices,deviceList} from './common.js'
+import {api,esc,icon,devices,deviceList,notify} from './common.js'
 import {record,tag} from './library.js'
+
+import {mountIntake} from './intake.js'
+import {canSpeak,speak,stopSpeech} from './voice.js'
+import {reportCard, saveReport} from './report.js'
+
+const origins={image:'图片',series:'测量数据',log:'日志',voice:'语音描述'}
+export const observationLines=(items=[])=>items.map(o=>origins[o.source]+' · '+o.summary)
 
 // Illustrative ideal waves only. Neither curve comes from a lab instrument.
 function trace(amp) {
@@ -36,13 +43,23 @@ export function renderHelp(el,info,seed,send,user,auth) {
   const q=seed||{instrument:'awg',model:devices.awg.model,question:'',context:''}
   const notes=[]
   const $=selector=>el.querySelector(selector)
+  let unmount,detachVoice
+  function leave(){
+    unmount?.()
+    unmount=null
+    detachVoice?.()
+    detachVoice=null
+    stopSpeech()
+  }
   function start(){
-    el.innerHTML=`<div class="intro"><h1>遇到了什么仪器问题？</h1><p class="muted">选好仪器和型号，描述你看到的现象。Fixin 会查找依据，必要时追问实验条件。</p></div>
+    leave()
+    el.innerHTML=`<div class="intro"><h1>遇到了什么仪器问题？</h1><p class="muted">选好仪器和型号，描述异常。也可以上传截图或测量数据，核对读数后再排查。</p></div>
       <div class="help-grid">
         <form id="ask" class="stack card">
           <div class="pair"><label class="field">仪器类别<select name="instrument">${deviceList(q.instrument)}</select></label>
           <label class="field">具体型号<input maxlength="200" name="model" placeholder="可留空或手动填写" list="models" value="${esc(q.model)}"></label><datalist id="models"></datalist></div>
-          <label class="field">问题描述<textarea required name="question" maxlength="4000" rows="4" placeholder="仪器出现了什么异常？请写出预期结果、实际读数或错误代码。">${esc(q.question)}</textarea></label>
+          <label class="field">问题描述<textarea required name="question" maxlength="4000" rows="3" placeholder="仪器出现了什么异常？请写出预期结果、实际读数或错误代码。">${esc(q.question)}</textarea></label>
+          <div id="intake"></div>
           <label class="field">实验条件 <span class="muted">（选填）</span><textarea rows="2" name="context" maxlength="4000" placeholder="例如频率、接线方式、负载和已尝试的操作">${esc(q.context)}</textarea></label>
           ${external?'<label class="check"><input type="checkbox" name="allow_external">本次允许向 OpenAI 发送问题、实验条件和候选资料摘要</label>':''}
           <div class="split actions"><button class="plain" type="button" id="manual-ticket">${icon('tickets')} 直接提交工单</button>
@@ -57,9 +74,21 @@ export function renderHelp(el,info,seed,send,user,auth) {
     }
     models()
     form.instrument.onchange=()=>{form.model.value=devices[form.instrument.value].model;models()}
+    function observations(items){
+      q.observations=items
+      if(form.allow_external){
+        form.allow_external.disabled=!!items.length
+        if(items.length)form.allow_external.checked=false
+      }
+    }
+    observations(q.observations||[])
+    unmount=mountIntake($('#intake'),form,observations,q.observations)
     function read(){
       if(!form.reportValidity())return false
-      Object.assign(q,Object.fromEntries(new FormData(form)),{setup:'',load:'',origin:'',allow_external:!!form.allow_external?.checked})
+      // Whitelist controls. File inputs, draft values and transcripts stay out of /ask.
+      Object.assign(q,{instrument:form.instrument.value,model:form.model.value,question:form.question.value,
+        context:form.context.value,setup:'',load:'',origin:'',
+        allow_external:!q.observations.length&&!!form.allow_external?.checked})
       q.question=q.question.trim()
       q.model=q.model.trim()
       notes.length=0
@@ -76,23 +105,25 @@ export function renderHelp(el,info,seed,send,user,auth) {
     for(const button of el.querySelectorAll('[data-demo]')){
       button.onclick=()=>{
         const key=button.dataset.demo
-        if((form.question.value.trim()||form.context.value.trim())&&!confirm('使用示例会替换当前输入，继续吗？'))return
-        Object.assign(q,{instrument:key,model:devices[key].model,question:devices[key].example,context:'',setup:'',load:'',origin:'',allow_external:false})
+        if((form.question.value.trim()||form.context.value.trim()||q.observations.length||$('#intake').classList.contains('in-open'))&&!confirm('使用示例会替换当前输入，继续吗？'))return
+        Object.assign(q,{instrument:key,model:devices[key].model,question:devices[key].example,context:'',observations:[],setup:'',load:'',origin:'',allow_external:false})
         notes.length=0
         ask()
       }
     }
   }
   function clear(){
-    Object.assign(q,{question:'',context:''})
+    Object.assign(q,{question:'',context:'',observations:[],allow_external:false,setup:'',origin:'',load:''})
     notes.length=0
     start()
   }
   async function ask(){
+    leave()
     el.innerHTML=`<div class="stack diagnosis">
       <div class="split"><h1>仪器排障</h1><button class="btn" id="clear">${icon('plus')} 新问题</button></div>
       <section class="card stack"><div class="split"><span class="muted">${devices[q.instrument].name} · ${esc(q.model||'型号未指定')}</span><button class="plain" id="edit">${icon('edit')} 修改</button></div>
       <h2>${esc(q.question)}</h2>
+      ${q.observations?.length?'<span class="muted small">已确认 '+q.observations.length+' 份观察摘要 · 仅在本机分析</span>':''}
       ${[q.context,...notes].filter(Boolean).map(v=>`<p class="muted pre">${esc(v)}</p>`).join('')}</section>
       <div id="response" aria-live="polite" class="stack"><p class="muted">正在核对仪器型号和资料…</p></div></div>`
     window.scrollTo(0,0)
@@ -111,10 +142,26 @@ export function renderHelp(el,info,seed,send,user,auth) {
         <h2>${esc(title)}</h2>${kind==='comparison'?'<strong>外部案例仅供对照，尚未经本实验室复测。</strong>':''}<p class="pre">${esc(body)}</p>
         ${kind==='guide'||kind==='comparison'?`<div class="scope-note"><strong>适用条件</strong>${esc(main.conditions)}</div><p class="muted small">${esc(main.evidence)} · ${esc(main.source_title)} ${esc(main.page)}</p>`:''}
         ${prompt?`<div class="toolbar">${Object.entries(prompt.options).map(([k,v])=>`<button class="btn choice" data-answer="${k}">${esc(v)}</button>`).join('')}</div>`:''}
+        <div class="toolbar"><button class="plain" id="read-aloud" hidden>朗读回答</button>
+          <button class="plain" id="stop-reading" hidden>停止朗读</button></div>
         <div class="toolbar"><button class="btn ${kind==='refer'?'primary':''}" id="submit">${icon('tickets')} ${kind==='guide'?'记录结果或转交工程师':'转交工程师'}</button></div>
         </section>
+        ${reportCard(answer.report)}
         ${sources.length?`<h2>${kind==='guide'?'回答依据':kind==='comparison'?'案例出处':'相关线索'}</h2><div class="card flush">${sources.map((r,i)=>record(r,i===0)).join('')}</div>`:''}`
-      $('#submit').onclick=()=>send(q,notes,answer)
+      const reading=$('#read-aloud'), stop=$('#stop-reading')
+      const speech=title+'。'+body
+      const detect=()=>{reading.hidden=!canSpeak(speech)}
+      detect()
+      globalThis.speechSynthesis?.addEventListener?.('voiceschanged',detect)
+      detachVoice=()=>globalThis.speechSynthesis?.removeEventListener?.('voiceschanged',detect)
+      reading.onclick=()=>{
+        if(speak(speech))stop.hidden=false
+        else notify('本机暂时无法朗读这段回答。')
+      }
+      stop.onclick=()=>{stopSpeech();stop.hidden=true}
+      const save=$('#save-report')
+      if(save)save.onclick=()=>saveReport(q,notes,answer)
+      $('#submit').onclick=()=>{stopSpeech();send(q,notes,answer)}
       for(const button of result.querySelectorAll('[data-answer]')){
         button.onclick=()=>{
           const value=button.dataset.answer
@@ -129,4 +176,6 @@ export function renderHelp(el,info,seed,send,user,auth) {
     }
   }
   start()
+  window.addEventListener('pagehide',leave)
+  return ()=>{window.removeEventListener('pagehide',leave);leave()}
 }

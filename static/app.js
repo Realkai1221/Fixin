@@ -1,12 +1,12 @@
 import {api,esc,icon,notify,devices} from './common.js'
 import {renderTickets} from './tickets.js'
 import {renderLibrary,renderManuals} from './library.js'
-import {renderHelp} from './help.js'
+import {renderHelp, observationLines} from './help.js'
 
 const $ = selector=>document.querySelector(selector)
 const dialog=$('#dialog')
 const roles={admin:'管理员',engineer:'工程师',user:'实验用户'}
-let session,info,seed
+let session,info,seed,disposeHelp
 const path=()=>location.hash.substring(1).split('/')
 const active=()=>path()[0]||'help'
 
@@ -17,7 +17,7 @@ function chrome(){
   const model=llm.available?(llm.external?'外部模型可选':'本地模型已连接'):'本地资料检索'
   $('#side').innerHTML=`<a class="logo" href="#help"><img width="36" height="36" alt="" src="/static/fixin.svg">Fixin</a>
     <nav>${Object.entries(nav).map(([key,label])=>`<a href="#${key}" ${key===active()?'aria-current="page"':''}>${icon(key)}${label}</a>`).join('')}</nav>
-    <footer><span><i></i>${model}</span><small>${esc(llm.available?llm.model:'Fixin · 离线模式')}</small></footer>`
+    <footer><span><i></i>${model}</span><small>${esc(llm.available?llm.model:'离线模式')} · v${esc(info.version)}</small></footer>`
   const title=nav[active()]||'仪器排障'
   document.title=title+' · Fixin'
   $('#bar').innerHTML=`<div class="crumb">实验室 <span>/</span> <b>${title}</b></div>
@@ -78,12 +78,14 @@ async function team(el){
 function submitTicket(q,notes,answer) {
   if(!session.user)return auth(()=>submitTicket(q,notes,answer))
   const id=crypto.randomUUID()
-  const context=[q.context,...notes].filter(Boolean).join('\n')
+  const evidence=observationLines(q.observations)
+  const context=[q.context,...notes,...evidence].filter(Boolean).join('\n')
   const transcript=answer?`用户：${q.question}\n助手：${answer.title} ${answer.body}\n`:''
   modal('提交工单',`<form id="submitTicket" class="stack">
     <p>${devices[q.instrument].name} · ${esc(q.model||'未填写型号')}</p>
     <strong>${esc(q.question)}</strong>
-    <label class="field">实验条件<textarea name="context" rows="2" maxlength="8000">${esc(context)}</textarea></label>
+    ${evidence.length?'<p class="muted small">仅附上已确认的观察摘要。请在提交前删除敏感内容，原文件需另行添加。</p>':''}
+    <label class="field">实验条件${evidence.length?'及观察摘要':''}<textarea name="context" rows="${evidence.length?6:2}" maxlength="8000">${esc(context)}</textarea></label>
     <label class="field">原始对话（可粘贴 AI 或工程师对话）<textarea name="transcript" rows="4" maxlength="60000" placeholder="按行填写条件、尝试、修复、复测">${esc(transcript)}</textarea></label>
     <details><summary>补充已尝试的方法、解决步骤与复测结果</summary>
       <div class="stack">${[['attempts','已尝试的方法'],['solution','实际解决步骤'],['evidence','复测结果']].map(([key,label])=>`<label class="field">${label}<textarea name="${key}" rows="2" maxlength="8000"></textarea></label>`).join('')}</div></details>
@@ -93,6 +95,11 @@ function submitTicket(q,notes,answer) {
   const form=$('#submitTicket')
   form.onsubmit=async e=>{
     e.preventDefault()
+    if(form.context.value.length>8000){
+      form.querySelector('[role=alert]').textContent='实验条件和摘要合计超过 8000 字，请精简后再提交。'
+      form.context.focus()
+      return
+    }
     const btn=form.querySelector('button')
     btn.disabled=true
     btn.textContent='正在整理记录…'
@@ -111,6 +118,8 @@ function submitTicket(q,notes,answer) {
   }
 }
 async function route(){
+  disposeHelp?.()
+  disposeHelp=null
   if(dialog.open)dialog.close()
   const el=document.createElement('section')
   $('#main').replaceChildren(el)
@@ -133,7 +142,7 @@ async function route(){
       }
     }
     else if(page==='team'&&session.user?.role==='admin')await team(el)
-    else{renderHelp(el,info,seed,submitTicket,()=>session.user,auth);seed=null}
+    else{disposeHelp=renderHelp(el,info,seed,submitTicket,()=>session.user,auth);seed=null}
   }catch(e){el.innerHTML=`<p role="alert">${esc(e.message)}</p><button id="retry" class="btn">重试</button>`;el.querySelector('#retry').onclick=route}
 }
 window.addEventListener('hashchange',route)
