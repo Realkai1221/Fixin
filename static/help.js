@@ -1,0 +1,132 @@
+import {api,esc,icon,devices,deviceList} from './common.js'
+import {record,tag} from './library.js'
+
+// Illustrative ideal waves only. Neither curve comes from a lab instrument.
+function trace(amp) {
+  return Array.from({length:337},(_,x)=> (x===0?'M':'L')+x+' '+(74-amp*Math.sin(x*Math.PI/64)).toFixed(2)).join(' ')
+}
+function preview(){
+  return `<div class="scope-screen"><div class="split">
+      <b>AWG5000 / 7000</b><span>示意波形</span></div>
+    <svg viewBox="0 0 336 148" class="wave" role="img" aria-label="正弦波示例，实测峰峰值为设定的两倍">
+      <defs><pattern id="grid" width="21" height="18.5" patternUnits="userSpaceOnUse"><path d="M21 0H0V18.5" stroke="#91c9d2" stroke-opacity=".32" fill="none"/></pattern></defs>
+      <rect width="336" height="148" fill="url(#grid)"/>
+      <path d="M0 74H336M168 0V148" stroke="#a3dfdf" stroke-opacity=".5" stroke-dasharray="3 4"/>
+      <path d="${trace(28)}" fill="none" stroke="#fbc77f" stroke-width="2" stroke-dasharray="6 4"/>
+      <path d="${trace(56)}" fill="none" stroke="#71ecd5" stroke-width="2.4"/>
+    </svg>
+    <div class="legend"><span>设定 <b>2 Vpp</b></span><span>读数 <b>4 Vpp</b></span></div></div>`
+}
+const topic=(d,key)=>`<button class="topic" data-demo="${key}"><span>${d.name}</span>${d.tag} ${icon('arrow')}</button>`
+function examples(){
+  return `<section class="example card flush">${preview()}
+    <div class="examplebody"><span class="muted small">排障示例 · 信号发生器</span>
+    <h2>为什么读数翻倍了？</h2><p>${devices.awg.example}</p>
+    <button class="btn" data-demo="awg">试试这个问题 ${icon('arrow')}</button></div></section>`
+}
+function collection(c){
+  return `<div class="section-head split"><h2>从资料库开始</h2><a href="#library">浏览全部 ${icon('arrow')}</a></div>
+    <div class="collection">${[
+      ['manuals','manuals','仪器手册',c.manuals],['library/student','chat','学生提问',c.students],
+      ['library/case','tickets','专业案例',c.professional],['library/image','image','附图资料',c.illustrated]
+    ].map(([path,symbol,title,count])=>`<a href="#${path}">${icon(symbol)}<span>${title}</span><strong>${count}</strong></a>`).join('')}</div>`
+}
+export function renderHelp(el,info,seed,send,user,auth) {
+  const external=info.llm.available&&info.llm.external
+  const q=seed||{instrument:'awg',model:devices.awg.model,question:'',context:''}
+  const notes=[]
+  const $=selector=>el.querySelector(selector)
+  function start(){
+    el.innerHTML=`<div class="intro"><h1>遇到了什么仪器问题？</h1><p class="muted">选好仪器和型号，描述你看到的现象。Fixin 会查找依据，必要时追问实验条件。</p></div>
+      <div class="help-grid">
+        <form id="ask" class="stack card">
+          <div class="pair"><label class="field">仪器类别<select name="instrument">${deviceList(q.instrument)}</select></label>
+          <label class="field">具体型号<input maxlength="200" name="model" placeholder="可留空或手动填写" list="models" value="${esc(q.model)}"></label><datalist id="models"></datalist></div>
+          <label class="field">问题描述<textarea required name="question" maxlength="4000" rows="4" placeholder="仪器出现了什么异常？请写出预期结果、实际读数或错误代码。">${esc(q.question)}</textarea></label>
+          <label class="field">实验条件 <span class="muted">（选填）</span><textarea rows="2" name="context" maxlength="4000" placeholder="例如频率、接线方式、负载和已尝试的操作">${esc(q.context)}</textarea></label>
+          ${external?'<label class="check"><input type="checkbox" name="allow_external">本次允许向 OpenAI 发送问题、实验条件和候选资料摘要</label>':''}
+          <div class="split actions"><button class="plain" type="button" id="manual-ticket">${icon('tickets')} 直接提交工单</button>
+          <button class="btn primary" type="submit">开始排查 ${icon('arrow')}</button></div>
+        </form>${examples()}</div>
+      <div class="topics">${Object.entries(devices).slice(1).map(([key,d])=>topic(d,key)).join('')}</div>
+      ${collection(info.counts)}`
+    const form=$('#ask')
+    function models(){
+      const d=devices[form.instrument.value]
+      $('#models').innerHTML=[d.model,d.other].filter(Boolean).map(v=>`<option value="${esc(v)}"></option>`).join('')
+    }
+    models()
+    form.instrument.onchange=()=>{form.model.value=devices[form.instrument.value].model;models()}
+    function read(){
+      if(!form.reportValidity())return false
+      Object.assign(q,Object.fromEntries(new FormData(form)),{setup:'',load:'',origin:'',allow_external:!!form.allow_external?.checked})
+      q.question=q.question.trim()
+      q.model=q.model.trim()
+      notes.length=0
+      if(!q.question){form.question.focus();return false}
+      return true
+    }
+    form.onsubmit=e=>{
+      e.preventDefault()
+      if(!read())return
+      if(q.allow_external&&!user())return auth(ask)
+      ask()
+    }
+    $('#manual-ticket').onclick=()=>{if(read())send(q,notes)}
+    for(const button of el.querySelectorAll('[data-demo]')){
+      button.onclick=()=>{
+        const key=button.dataset.demo
+        if((form.question.value.trim()||form.context.value.trim())&&!confirm('使用示例会替换当前输入，继续吗？'))return
+        Object.assign(q,{instrument:key,model:devices[key].model,question:devices[key].example,context:'',setup:'',load:'',origin:'',allow_external:false})
+        notes.length=0
+        ask()
+      }
+    }
+  }
+  function clear(){
+    Object.assign(q,{question:'',context:''})
+    notes.length=0
+    start()
+  }
+  async function ask(){
+    el.innerHTML=`<div class="stack diagnosis">
+      <div class="split"><h1>仪器排障</h1><button class="btn" id="clear">${icon('plus')} 新问题</button></div>
+      <section class="card stack"><div class="split"><span class="muted">${devices[q.instrument].name} · ${esc(q.model||'型号未指定')}</span><button class="plain" id="edit">${icon('edit')} 修改</button></div>
+      <h2>${esc(q.question)}</h2>
+      ${[q.context,...notes].filter(Boolean).map(v=>`<p class="muted pre">${esc(v)}</p>`).join('')}</section>
+      <div id="response" aria-live="polite" class="stack"><p class="muted">正在核对仪器型号和资料…</p></div></div>`
+    window.scrollTo(0,0)
+    $('#edit').onclick=start
+    $('#clear').onclick=clear
+    const result=$('#response')
+    try{
+      const answer=await api('/api/ask',q)
+      if(!result.isConnected)return
+      const {kind,title,body,prompt,sources,mode}=answer
+      const main=sources[0]
+      const badge={rules:'条件判断',retrieval:'资料检索',model:'模型选取依据'}[mode]
+      result.innerHTML=`<section class="card stack response ${kind}">
+        <div class="toolbar muted small">${icon(kind==='guide'?'shield':kind==='ask'?'chat':'tickets')}
+          ${badge} ${kind==='guide'||kind==='comparison'?tag(main):''}</div>
+        <h2>${esc(title)}</h2>${kind==='comparison'?'<strong>外部案例仅供对照，尚未经本实验室复测。</strong>':''}<p class="pre">${esc(body)}</p>
+        ${kind==='guide'||kind==='comparison'?`<div class="scope-note"><strong>适用条件</strong>${esc(main.conditions)}</div><p class="muted small">${esc(main.evidence)} · ${esc(main.source_title)} ${esc(main.page)}</p>`:''}
+        ${prompt?`<div class="toolbar">${Object.entries(prompt.options).map(([k,v])=>`<button class="btn choice" data-answer="${k}">${esc(v)}</button>`).join('')}</div>`:''}
+        <div class="toolbar"><button class="btn ${kind==='refer'?'primary':''}" id="submit">${icon('tickets')} ${kind==='guide'?'记录结果或转交工程师':'转交工程师'}</button></div>
+        </section>
+        ${sources.length?`<h2>${kind==='guide'?'回答依据':kind==='comparison'?'案例出处':'相关线索'}</h2><div class="card flush">${sources.map((r,i)=>record(r,i===0)).join('')}</div>`:''}`
+      $('#submit').onclick=()=>send(q,notes,answer)
+      for(const button of result.querySelectorAll('[data-answer]')){
+        button.onclick=()=>{
+          const value=button.dataset.answer
+          notes.push(body+' '+prompt.options[value])
+          q[prompt.key]=value
+          ask()
+        }
+      }
+    }catch(e){
+      result.innerHTML=`<div role="alert">${esc(e.message)}</div><div><button class="btn">重试</button></div>`
+      result.querySelector('button').onclick=ask
+    }
+  }
+  start()
+}

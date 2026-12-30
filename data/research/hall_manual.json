@@ -1,0 +1,72 @@
+[
+  {
+    "instrument": "hall",
+    "kind": "manual",
+    "model": "TeachSpin HE1-A",
+    "title": "标定前两个通道的零点不同",
+    "question": "霍尔探头在标定前有初始读数，两个通道需要分别调零吗？",
+    "answer": "是。径向、横向传感器都要在采集各自的标定数据前调零。再记录每个通道的输出电压与线圈电流。",
+    "conditions": "TeachSpin HE1-A 双轴探头标定，尚未开始记录标定数据。",
+    "evidence": "步骤 1 要求每个传感器在标定前分别调零。",
+    "source_url": "https://kestrel.nmt.edu/~krm/TEACHING/srlab/manuals/hall_new.pdf",
+    "source_title": "New Mexico Tech · Hall Effect Experiment",
+    "page": "PDF 2",
+    "keywords": "零点 零偏 通道 调零 霍尔探头 zero offset radial transverse calibration"
+  },
+  {
+    "instrument": "hall",
+    "kind": "manual",
+    "model": "TeachSpin HE1-A",
+    "title": "横向霍尔探头转动时输出发生变化",
+    "question": "已知磁场下，横向通道信号很弱，如何确定传感器方向？",
+    "answer": "该教学装置的横向传感器朝向需要通过标定确定。保持参考磁场稳定，转动探杆，找到信号最大的方位。也可用讲义指定的磁铁和指南针交叉核对方向。",
+    "conditions": "TeachSpin HE1-A 的横向通道，已建立参考磁场。",
+    "evidence": "步骤 1 说明横向探头的方向判定方法。",
+    "source_url": "https://kestrel.nmt.edu/~krm/TEACHING/srlab/manuals/hall_new.pdf",
+    "source_title": "New Mexico Tech · Hall Effect Experiment",
+    "page": "PDF 2",
+    "keywords": "方向 旋转 探杆 读数偏低 最大信号 transverse probe orientation maximum signal compass"
+  },
+  {
+    "instrument": "hall",
+    "kind": "manual",
+    "model": "TeachSpin HE1-A",
+    "title": "计算标定磁场时线圈几何参数存疑",
+    "question": "线圈电流已知，为什么算出的标定磁场仍不可靠？",
+    "answer": "先实测两线圈的几何尺寸，核对它们是否符合亥姆霍兹线圈的几何条件，再按讲义计算线圈电流对应的轴向参考磁场。",
+    "conditions": "使用该课程自制的亥姆霍兹线圈标定 HE1-A，目标是获得近似均匀的轴向磁场。",
+    "evidence": "步骤 1 的磁场计算式以线圈几何条件成立为前提。",
+    "source_url": "https://kestrel.nmt.edu/~krm/TEACHING/srlab/manuals/hall_new.pdf",
+    "source_title": "New Mexico Tech · Hall Effect Experiment",
+    "page": "PDF 2",
+    "keywords": "亥姆霍兹线圈 尺寸 线圈间距 参考磁场 均匀场 Helmholtz coil geometry current axial field"
+  },
+  {
+    "instrument": "hall",
+    "kind": "manual",
+    "model": "TeachSpin HE1-A",
+    "title": "切换 1× 与 10× 后磁场换算不一致",
+    "question": "改变灵敏度之后能否沿用原来的电压到磁场换算系数？",
+    "answer": "分别在 1× 和 10× 档绘制输出电压随磁场变化的曲线，检查线性，并用各自的斜率确定对应档位的标定系数。",
+    "conditions": "TeachSpin HE1-A 双轴标定，使用亥姆霍兹线圈提供参考磁场。",
+    "evidence": "步骤 1 要求在两个灵敏度档位分别进行标定并检查线性。",
+    "source_url": "https://kestrel.nmt.edu/~krm/TEACHING/srlab/manuals/hall_new.pdf",
+    "source_title": "New Mexico Tech · Hall Effect Experiment",
+    "page": "PDF 2",
+    "keywords": "灵敏度 档位 倍率 斜率 线性 V-B 曲线 sensitivity 1X 10X slope linearity"
+  },
+  {
+    "instrument": "hall",
+    "kind": "manual",
+    "model": "TeachSpin HE1-A",
+    "title": "永磁体与线圈标定结果不一致",
+    "question": "用配套的 900 G 永磁体核对后，最终应记录哪组标定系数？",
+    "answer": "按这份课程讲义，配套永磁体用于核查方向或标定量级。最终系数使用亥姆霍兹线圈的测量结果确定。",
+    "conditions": "新墨西哥矿业理工学院 HE1-A 实验，同时使用配套永磁体和自制线圈。",
+    "evidence": "步骤 1 区分了参考磁铁的检查用途和最终系数的取值依据。",
+    "source_url": "https://kestrel.nmt.edu/~krm/TEACHING/srlab/manuals/hall_new.pdf",
+    "source_title": "New Mexico Tech · Hall Effect Experiment",
+    "page": "PDF 2",
+    "keywords": "永磁体 校准 常数 900 G 标定偏差 permanent magnet calibration check Helmholtz"
+  }
+]

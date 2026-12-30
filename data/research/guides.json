@@ -1,0 +1,43 @@
+[
+  {
+    "instrument": "awg",
+    "kind": "reference",
+    "model": "Tektronix AWG5000 / 7000",
+    "title": "高阻负载下的幅度翻倍",
+    "question": "设为 2 Vpp，示波器读到 4 Vpp，为什么？",
+    "conditions": "低频正弦，发生器按 50 Ω 负载标称，示波器实际有效负载为 1 MΩ。",
+    "answer": "在这些条件下，50 Ω 源阻抗与高阻输入的分压关系可以解释接近两倍的读数。设定 2 Vpp，预计读到约 4 Vpp。应再核对实验要求的样品端电压。",
+    "evidence": "泰克技术答疑给出 50 Ω 与 1 MΩ 下的分压示例。",
+    "source_title": "Tektronix · AWG5000/7000 amplitude FAQ",
+    "source_url": "https://www.tek.com/en/support/faqs/if-i-set-my-amplitude-my-awg5000-7000-series-generator-actual-amplitude-measured-my-sco",
+    "keywords": "负载 高阻 偏置 50Ω 幅度 翻倍 示波器 读数 两倍 twice amplitude high impedance",
+    "author_role": "manufacturer",
+    "role_basis": "泰克官方技术答疑。"
+  },
+  {
+    "instrument": "hall",
+    "kind": "simulation",
+    "model": "DH4512NJ",
+    "title": "零励磁时的仿真读数",
+    "question": "励磁电流为零时为什么还有电压？",
+    "conditions": "仅适用于本地 DH4512NJ 仿真。默认中心位置，工作电流 2.0 mA，励磁为零，关闭噪声。",
+    "answer": "模拟器加入了固定零偏和与工作电流方向有关的电势。单次读数可以偏离零。按工作电流、励磁电流的顺序做四次换向，检查组合后的霍尔分量。",
+    "evidence": "本地模型复算，++、+−、−+、−− 分别为 0.071、0.071、−0.001、−0.001 mV，组合后为 0.000 mV。",
+    "source_title": "DH4512NJ 本地教学仿真记录（模拟器单独运行）",
+    "source_url": "",
+    "keywords": "霍尔 电压 零偏 0 不为零 换向 四次 组合 模拟 仿真"
+  },
+  {
+    "instrument": "hall",
+    "kind": "simulation",
+    "model": "DH4512NJ",
+    "title": "换向计算与参考值",
+    "question": "四次换向怎么计算霍尔电压？",
+    "conditions": "仅适用于本地 DH4512NJ 仿真。默认中心位置，工作电流 2.0 mA，励磁电流 0.20 A，关闭噪声。",
+    "answer": "按工作电流、励磁电流的方向顺序，组合 (U₊₊ − U₊₋ − U₋₊ + U₋₋) / 4。以默认参数复测时应得到 36.276 mV。",
+    "evidence": "本地模型复算依次为 36.347、−36.205、−36.277、36.275 mV。",
+    "source_title": "DH4512NJ 本地教学仿真记录（模拟器单独运行）",
+    "source_url": "",
+    "keywords": "四次换向 组合 电压 计算 仿真 霍尔效应"
+  }
+]

@@ -1,0 +1,27 @@
+# Private lab and development files
+.local/
+.env
+.env.*
+*.sqlite*
+*.db
+*.db-*
+*.pem
+*.key
+*.log
+项目对话.md
+uploads/
+backups/
+
+# Optional third-party content and locally extracted text
+data/manuals/
+data/evidence/
+data/manual-text.json
+data/manual-text.tmp
+*.pdf
+
+# Python and editor caches
+.venv/
+__pycache__/
+.pytest_cache/
+*.py[cod]
+.DS_Store

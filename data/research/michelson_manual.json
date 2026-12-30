@@ -1,0 +1,72 @@
+[
+  {
+    "instrument": "michelson",
+    "kind": "manual",
+    "model": "PASCO OS-9255A",
+    "title": "旋钮换向后条纹短暂停滞",
+    "question": "反向转动测微旋钮时，为什么最初几格看不到条纹移动？",
+    "answer": "换向时的机械回差会让旋钮先动、镜面稍后才动。手册建议在计数前沿测量方向先转一整圈，计数期间保持同一方向。",
+    "conditions": "用测微旋钮移动反射镜并数条纹，短暂滞后只发生在换向后。",
+    "evidence": "手册第 9 页的条纹计数方法第 3 项说明了回差与同向测量的关系。",
+    "source_url": "https://cdn.pasco.com/product_document/Precision-Interferometer-OS-9255A-Manual.pdf",
+    "source_title": "PASCO Precision Interferometer Instruction Manual and Experiment Guide (012-07137D)",
+    "page": "PDF 13",
+    "keywords": "测微头 回差 空程 换向 条纹 滞后 backlash micrometer reversal fringe delay"
+  },
+  {
+    "instrument": "michelson",
+    "kind": "manual",
+    "model": "PASCO OS-9255A",
+    "title": "干涉条纹持续晃动",
+    "question": "测微旋钮没有动，屏幕上的条纹为什么还在抖？",
+    "answer": "先检查条纹晃动是否伴随附近气流或实验台振动。微弱的空气流动和足够强的台面振动都可能使图样不稳。",
+    "conditions": "已经能看见主干涉条纹，图样随时间波动。",
+    "evidence": "手册第 10 页排障部分第 4、5 项列出气流与台面振动两种可能原因。",
+    "source_url": "https://cdn.pasco.com/product_document/Precision-Interferometer-OS-9255A-Manual.pdf",
+    "source_title": "PASCO Precision Interferometer Instruction Manual and Experiment Guide (012-07137D)",
+    "page": "PDF 14",
+    "keywords": "干涉条纹 抖动 晃动 不稳定 气流 台面振动 fringe vibration air currents unstable drifting"
+  },
+  {
+    "instrument": "michelson",
+    "kind": "manual",
+    "model": "PASCO OS-9255A",
+    "title": "主条纹移动时另有静止的淡纹",
+    "question": "图样有两层，较淡的一层始终不动，是否也要计数？",
+    "answer": "镜片和分束器前后表面的反射可能产生微弱背景条纹。若淡纹在动镜位移时仍留在原处，计数应跟踪随动镜变化的主条纹。",
+    "conditions": "主条纹清楚可辨，且动镜位移时只有较弱的背景图样保持静止。",
+    "evidence": "手册第 10 页排障部分第 3 项说明了背景条纹的来源和判断特征。",
+    "source_url": "https://cdn.pasco.com/product_document/Precision-Interferometer-OS-9255A-Manual.pdf",
+    "source_title": "PASCO Precision Interferometer Instruction Manual and Experiment Guide (012-07137D)",
+    "page": "PDF 14",
+    "keywords": "重影 次级条纹 背景条纹 淡纹 静止 分束器 background fringes secondary reflections stationary"
+  },
+  {
+    "instrument": "michelson",
+    "kind": "manual",
+    "model": "PASCO OS-9255A",
+    "title": "反复计数得到不同条纹数",
+    "question": "做波长实验时容易漏数，怎样判断一次计数的起点和终点？",
+    "answer": "选离图样中心一到两条纹的位置作固定参照，至少数过 20 条。结束时条纹相对参照线的位置应与起点一致。",
+    "conditions": "迈克尔逊模式下测波长，观察屏上有毫米刻度，条纹可分辨。",
+    "evidence": "手册第 11 页实验 1 的第 4、5 步给出参照位置、计数量和终点判断方法。",
+    "source_url": "https://cdn.pasco.com/product_document/Precision-Interferometer-OS-9255A-Manual.pdf",
+    "source_title": "PASCO Precision Interferometer Instruction Manual and Experiment Guide (012-07137D)",
+    "page": "PDF 15",
+    "keywords": "漏数 重复性 计数起点 明暗条纹 参考线 波长 count fringes reference mark repeatability"
+  },
+  {
+    "instrument": "michelson",
+    "kind": "manual",
+    "model": "PASCO OS-9255A",
+    "title": "算出的波长只有预期的一半",
+    "question": "按动镜位移除以条纹数计算，为什么波长约为标称值的一半？",
+    "answer": "核对位移的定义。若 d 是动镜位移，N 是通过参照线的完整条纹数，波长为 2d/N。该机测微旋钮一小格对应 1 微米动镜位移。",
+    "conditions": "迈克尔逊模式下通过移动反射镜测波长，读数为机械位移，尚未换算成往返光程差。",
+    "evidence": "手册第 12 页实验 1 第 6、7 步及分析部分给出刻度、条纹数和波长公式。",
+    "source_url": "https://cdn.pasco.com/product_document/Precision-Interferometer-OS-9255A-Manual.pdf",
+    "source_title": "PASCO Precision Interferometer Instruction Manual and Experiment Guide (012-07137D)",
+    "page": "PDF 16",
+    "keywords": "波长 偏小 一半 两倍 光程差 动镜位移 读数 单位 wavelength factor of two optical path mirror displacement"
+  }
+]
