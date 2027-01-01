@@ -1,0 +1,16 @@
+.trust-tier-1{color:#075e50;background:#e3f6f1}
+.trust-tier-2{color:#295583;background:#eaf2ff}
+.trust-tier-3{color:#775015;background:#fff3d8}
+.trust-assessment{padding:10px 14px;background:var(--bg);border-radius:9px;font-size:14px}
+.trust-assessment summary::marker{color:var(--sub)}
+.trust-assessment summary>*{margin-inline-end:6px}
+.trust-assessment dl{margin-top:8px}
+.trust-assessment .fact{border-color:var(--line)}
+.trust-filters.searchbar{grid-template-columns:minmax(0,1fr) minmax(145px,18%) minmax(160px,19%) minmax(133px,16%)}
+@media(max-width:780px){
+  .trust-filters.searchbar{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:530px){
+  .trust-filters.searchbar{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .trust-filters #tier{grid-column:1/-1}
+}

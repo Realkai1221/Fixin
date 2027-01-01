@@ -1,0 +1,45 @@
+.doc-review {overflow-wrap:anywhere}
+.doc-review [data-doc-back] .ico {transform:rotate(180deg)}
+.doc-review-grid {
+  display:grid;align-items:start;gap:20px;
+  grid-template-columns:minmax(0,1fr) minmax(0,1.55fr)
+}
+.doc-review-grid > *, .doc-review [data-doc-main] {min-width:0}
+.doc-review aside {gap:14px}
+.doc-review aside h2 {font-size:17px}
+.doc-review [data-doc-notice]:empty,.doc-review [data-doc-download]:empty {display:none}
+.doc-review .doc-review-missing {border-radius:9px;background:#fff3db;color:#754d08;padding:10px 12px;font-weight:550}
+.doc-review summary {color:var(--sub);font-weight:550}
+.doc-review details {border-top:1px solid var(--line);padding-top:12px}
+.doc-review details[open] summary {margin-bottom:8px}
+.doc-review [data-doc-history] {list-style:none;margin:0;padding:0}
+.doc-review [data-doc-history] li {padding:6px 0}
+.doc-review #doc-text {height:clamp(200px,42vh,520px);line-height:1.7;background:var(--bg)}
+.doc-review [data-doc-main] {padding:0;margin:0;border:none}
+.doc-review .pair {grid-template-columns:repeat(2,minmax(0,1fr))}
+.doc-review .fact {grid-template-columns:88px minmax(0,1fr)}
+.doc-review [data-highlights]:empty,
+.doc-review [data-doc-message]:empty {display:none}
+.doc-review [data-highlight] {
+  border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:16px;gap:12px
+}
+.doc-review [data-doc-add] {justify-self:start;color:var(--green)}
+.doc-review [data-doc-remove] {color:#a13e29}
+.doc-review [data-doc-publish],.doc-review [data-doc-retire] {
+  padding-top:20px;border-top:1px solid var(--line);gap:12px
+}
+.doc-review [data-doc-message] {color:var(--green);font-size:14px;font-weight:550}
+.doc-review [data-doc-unsaved] {color:#754d08}
+.doc-review :disabled {cursor:not-allowed}
+@media(min-width:870px) {
+  .doc-review aside {position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:auto}
+}
+@media(max-width:869px) {
+  .doc-review-grid {grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:540px) {
+  .doc-review .pair,.doc-review .fact {grid-template-columns:minmax(0,1fr)}
+}
+.doc-review [data-doc-find]{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}
+.doc-review [data-doc-find] span{grid-column:1/-1}
+.doc-review [data-doc-find] span:empty{display:none}

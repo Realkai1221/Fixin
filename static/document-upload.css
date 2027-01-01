@@ -1,0 +1,41 @@
+.doc-upload [data-doc-back] .ico {transform:rotate(180deg)}
+.doc-upload-grid {
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:start
+}
+.doc-upload fieldset {margin:0;min-width:0}
+.doc-upload .card > fieldset {padding:0;border:none}
+.doc-upload .pair {grid-template-columns:repeat(2,minmax(0,1fr))}
+.doc-upload .doc-upload-drop {
+  position:relative;display:grid;justify-items:center;gap:9px;text-align:center;padding:28px 14px;
+  background:#f6fbfa;border:1.5px dashed #89b9ae;border-radius:12px;color:var(--green)
+}
+.doc-upload .doc-upload-drop .ico {width:32px;height:32px}
+.doc-upload .doc-upload-drop input {
+  position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer
+}
+.doc-upload .doc-upload-drop:is(:hover,.dragging,:focus-within) {
+  border-color:var(--green);background:#eaf7f4;outline:3px solid #2bb6a635;outline-offset:2px
+}
+.doc-upload [data-doc-queue] {
+  margin:0;padding:0;list-style:none;max-height:42vh;overflow:auto;font-size:14px
+}
+.doc-upload [data-doc-queue] li {
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;
+  padding:12px 5px;overflow-wrap:anywhere;border-top:1px solid var(--line)
+}
+.doc-upload [data-doc-queue] button {color:var(--green);font-size:13px;min-height:32px;gap:4px}
+.doc-upload [data-doc-queue] [data-doc-remove] {color:var(--sub)}
+.doc-upload [data-doc-state=success] span {color:var(--green)}
+.doc-upload [data-doc-state=duplicate] span {color:#805609}
+.doc-upload :is([data-doc-state=error],[data-doc-state=invalid]) span {color:#ab4025}
+.doc-upload [data-doc-queue]:empty,.doc-upload [role=status]:empty {display:none}
+.doc-upload summary {font-size:14px;font-weight:550;color:var(--green)}
+.doc-upload details>.stack {margin-top:15px}
+.doc-upload :disabled {cursor:not-allowed}
+@media(max-width:869px){
+  .doc-upload-grid {grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:540px){
+  .doc-upload .pair {grid-template-columns:minmax(0,1fr)}
+  .doc-upload .doc-upload-drop {padding:20px 10px}
+}

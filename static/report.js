@@ -23,13 +23,17 @@ export function reportCard(report){
 
 // The file is created only on the local device at the user's request.
 export function saveReport(q,notes,answer){
+  const describe=row=>[row.title,row.trust?.label,row.trust?.reason,row.trust?.retest,
+    row.conditions,row.evidence,[row.source_title,row.page].filter(Boolean).join(' '),row.source_url,'']
+  const check=answer.assessment
   const lines=[
     'Fixin · 排查记录',new Date().toISOString(),q.model||'型号未指定',q.question,
     q.context,...notes,'',answer.title,answer.body,
+    ...(check?['','适用范围与限制',check.label,check.reason,check.model,check.conditions,check.retest]:[]),
     ...present(answer.report).flatMap(([key,title])=>['',title,...answer.report[key]]),
-    '',answer.kind==='guide'?'回答依据':'对照线索（不能据此确认原因）',
-    ...answer.sources.flatMap(row=>[row.title,row.conditions,row.evidence,
-      [row.source_title,row.page].filter(Boolean).join(' '),row.source_url,''])
+    ...(answer.sources.length?['',answer.kind==='guide'?'回答依据':'对照线索（不能据此确认原因）',
+      ...answer.sources.flatMap(describe)]:[]),
+    ...(answer.leads?.length?['','实验室补充资料（仅供参考）',...answer.leads.flatMap(describe)]:[])
   ]
   const url=URL.createObjectURL(new Blob([lines.join('\n')],{type:'text/plain;charset=utf-8'}))
   const link=document.createElement('a')

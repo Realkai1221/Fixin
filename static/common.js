@@ -4,6 +4,7 @@ export const devices = {
   dmm:{name:'数字万用表',model:'Keithley DMM6500',example:'万用表无法识别 U 盘，怎么检查？',tag:'存储设备'},
   hall:{name:'霍尔效应仪',model:'TeachSpin HE1-A',other:'DH4512NJ',example:'标定前两个通道的零点不同，怎么处理？',tag:'零点偏差'},
   michelson:{name:'迈克尔逊干涉仪',model:'PASCO OS-9255A',example:'干涉条纹持续晃动，如何排查？',tag:'条纹不稳'},
+  custom:{name:'其他仪器',model:''},
 }
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 export async function api(path, data, method) {
@@ -14,6 +15,24 @@ export async function api(path, data, method) {
   return result
 }
 let timer
+// Keep only live editors eligible for navigation checks. Leaving a view
+// removes its DOM, so no old draft or global event listener is retained.
+const editors=new WeakMap()
+export function guardEdits(root,warning){
+  root.dataset.draftGuard=''
+  editors.set(root,warning)
+  return ()=>{
+    const message=warning()
+    return !message||window.confirm(message)
+  }
+}
+export function exitWarning(){
+  for(const node of document.querySelectorAll('[data-draft-guard]')){
+    const message=editors.get(node)?.()
+    if(message)return message
+  }
+  return ''
+}
 export function notify(msg) {
   const el = document.querySelector('#toast')
   el.textContent=msg
@@ -25,6 +44,9 @@ const paths = {
   help:'M2 12h5l3-9 4 18 3-9h5',
   library:'M3 5l8-3 10 4-9 4-9-4ZM3 11l9 4 9-4M3 16l9 4 9-4',
   manuals:'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14',
+  research:'M17 10a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0ZM2 10h15M9.5 2.5q-6 7.5 0 15 6-7.5 0-15ZM15 15.5 21 22',
+  documents:'M4 5h7l2 3h7a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Zm0 6h16',
+  curator:'M3 6a9 3.5 0 1 1 18 0A9 3.5 0 1 1 3 6ZM3 6v12c0 2 4 3.5 9 3.5M3 12c0 2 4 3.5 9 3.5M21 6v6M15 18l2.5 2.5 5-5',
   tickets:'M8 3h8v4H8ZM8 5H5v16h14V5h-3M9 12h6M9 16h4',
   team:'M15 20v-2a5 5 0 0 0-5-5H8a5 5 0 0 0-5 5v2M12.5 7a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0ZM17 4q5 3 0 6m1 4q4 1 3 6',
   user:'M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM5 20a7 6 0 0 1 14 0',

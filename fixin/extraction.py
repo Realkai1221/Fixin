@@ -117,6 +117,9 @@ def extract(ticket_id: str, data: Extraction, user: User = Depends(engineer_requ
     ticket = _get_ticket(db, user, ticket_id)
     if ticket.revision != data.revision or ticket.status not in ("open", "draft"):
         raise HTTPException(409, "工单已更新或结案，无法提取草稿。")
-    messages = [h["message"] for h in ticket.history if h["action"] == "note"]
+    # A citation is a reference to check, not an observed repair. Omit the entire
+    # marked reply, including multiline titles, before optional model selection.
+    messages = [h["message"] for h in ticket.history if h["action"] == "note"
+                and "参考出处（请核对适用条件）" not in h["message"]]
     transcript = "\n".join([ticket.original["transcript"], *messages])
     return extract_draft(ticket.draft, transcript, data.allow_external)

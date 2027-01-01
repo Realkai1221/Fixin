@@ -1,8 +1,18 @@
-# Fixin 0.4.0 · Validation
+# Fixin · Validation
+
+## Version 0.4.5
+
+The same 50 diagnosis scenarios now pass with the model disabled. All 33 returned
+citations match the original catalog entries. We used the previous missed case to
+improve recognition of a tenfold voltage discrepancy when a 10X probe is explicitly
+present. This is a development regression result and cannot estimate real-world
+accuracy. See the [website checks](phase45-checks.md) for review and sharing tests.
+
+## Version 0.4.0
 
 The main risk in these checks was losing a value, sign or unit before diagnosis. **Review every confirmed reading against its original source.** In particular, getting a transcript does not establish that the measurements survived transcription.
 
-## Development results
+### Development results
 
 | Check | Matched | What was compared |
 | --- | ---: | --- |

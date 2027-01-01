@@ -75,6 +75,26 @@ _COMMON = set("电压 电流 频率 显示 测量 读数 记录 没有 出现 �
               "voltage current frequency display waveform signal output measurement reading error channel screen".split())
 
 
+_MAGNITUDE = re.compile(r"数量级|\borders? of magnitude\b", re.I)
+_ONE_ORDER = re.compile(
+    r"(?:相?差|偏[高低]|增大|降低|变[大小])(?:了|约|近|大约)?\s*[一1]\s*个?数量级|"
+    r"\b(?:by (?:an|one) order of magnitude|(?:an|one) order of magnitude (?:higher|lower|off))\b", re.I,
+)
+
+
+def _tenfold_probe(text):
+    """Only interpret an order-of-magnitude discrepancy with independent probe context."""
+    text = normalize("NFKC", text)
+    if not _ONE_ORDER.search(text) or len(_MAGNITUDE.findall(text)) != 1:
+        return False
+    if re.search(r"没有|并非|并未|不是|不到|不差|\b(?:not|never|less than|more than)\b|n't\b|"
+                 r"频率|时间|电流|周期|相位|\b(?:frequency|time|current|period|phase)\b", text, re.I):
+        return False
+    return bool(re.search(r"电压|幅[值度]|\b(?:voltage|amplitude|vpp)\b", text, re.I)
+                and re.search(r"探头|\bprobe\b", text, re.I)
+                and re.search(r"(?<![.\d])10\s*[x×](?!\d)|[x×]\s*10(?![.\d])", text, re.I))
+
+
 def search_text(q):
     # CSV labels like "noise density" occur on normal traces too. Use numerical
     # evidence for the condition checks, never as generic symptom keywords.
@@ -87,6 +107,8 @@ def search_text(q):
     issues = [line for line in media.splitlines() if re.search(symptom, line, re.I)]
     clues = "\n".join([typed, *issues])
     hints = [hint for pattern, hint in _HINTS if re.search(pattern, clues, re.I)]
+    if q.instrument == "scope" and _ONE_ORDER.search(clues) and _tenfold_probe(typed + "\n" + media):
+        hints.append("电压相差十倍")
     query = " ".join([typed, media, *hints])
     # Metadata (e.g. trigger auto or probe 10X) may refine ranking but must
     # not cause a manual procedure to be offered in response to a vague query.
@@ -113,7 +135,12 @@ def relevant(focus, row):
 
 
 def applies(q, text, row):
-    """Narrow a combined manual to the model named by a specific procedure."""
+    """Enforce prerequisites specific to the cited procedure."""
+    if row["id"] == "bbac69c23e6db2" and _MAGNITUDE.search(text):
+        return _tenfold_probe(text)
+    if row["id"] == "f4c83fd5067a77":
+        # Invisible fringes are different from a pause in their motion after reversal.
+        return bool(re.search(r"换向|反向|反转|回差|空程|逆向|改变方向|backlash|revers|chang\w* direction", text, re.I))
     if row["id"] != "0ebda7066b9d86":
         return True
     # Marker disabling at ten bits is specific to AWG7000, even though the

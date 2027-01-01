@@ -1,0 +1,30 @@
+.fx-research{container-type:inline-size;overflow-wrap:anywhere;min-width:0}
+.fx-research form{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+.fx-research .fx-kinds{display:flex;flex-wrap:wrap;width:fit-content;max-width:100%;gap:4px;padding:4px;border-radius:12px;background:#edf2f4}
+.fx-research .fx-kinds button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:38px;padding:7px 16px;border-radius:9px;color:var(--sub);font-weight:550;font-size:14px}
+.fx-research .fx-kinds .ico{width:17px;height:17px}
+.fx-research [data-kind][aria-pressed=true]{background:white;color:var(--green);box-shadow:0 1px 4px #153d4921}
+.fx-research .fx-fields{display:grid;grid-template-columns:minmax(235px,1fr) minmax(0,1.8fr);gap:14px}
+.fx-research .fx-fields>*{min-width:0}
+.fx-research .fx-examples{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:-7px}
+.fx-research [data-example]{padding:4px 9px;color:#24576b;background:#f0f5f8;border-radius:6px}
+.fx-research [data-example]:hover{background:#dcecf1}
+.fx-research .fx-disclosure{display:grid;gap:9px;padding:14px 16px;border-radius:10px;background:var(--bg)}
+.fx-research .check{align-items:flex-start;cursor:pointer}
+.fx-research [data-preview]{white-space:pre-wrap;font-weight:600;color:var(--green)}
+.fx-research [data-note],.fx-research .fx-warning{color:#76460b}
+.fx-research :disabled{cursor:not-allowed}
+.fx-research .fx-warning{display:flex;align-items:flex-start;gap:9px;padding:13px 15px;background:#fff6e3;border-radius:10px;margin-top:18px}
+.fx-research .fx-hit{display:grid;gap:8px;padding:20px 0}
+.fx-research .fx-hit+.fx-hit{border-top:1px solid var(--line)}
+.fx-research .fx-hit p{margin:0}
+.fx-research .fx-hit .sourcelink{margin-right:auto;min-height:40px;max-width:100%}
+@container (max-width:590px){
+  .fx-research .fx-fields{grid-template-columns:minmax(0,1fr)}
+  .fx-research .fx-kinds{width:100%}
+  .fx-research .fx-kinds button{flex:1 1 100px;font-size:13px;padding:7px 4px}
+  .fx-research .fx-kinds .ico{display:none}
+  .fx-research .fx-disclosure{padding:12px}
+  .fx-research .fx-hit .sourcelink{width:100%;justify-content:flex-start}
+  .fx-research .fx-hit .btn{font-size:13px;padding-inline:10px}
+}

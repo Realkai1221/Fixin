@@ -4,6 +4,9 @@ import {record,tag} from './library.js'
 import {mountIntake} from './intake.js'
 import {canSpeak,speak,stopSpeech} from './voice.js'
 import {reportCard, saveReport} from './report.js'
+import {assessmentHTML} from './trust.js'
+import {mountFeedback} from './feedback.js'
+import {renderResearch} from './research.js'
 
 const origins={image:'图片',series:'测量数据',log:'日志',voice:'语音描述'}
 export const observationLines=(items=[])=>items.map(o=>origins[o.source]+' · '+o.summary)
@@ -38,13 +41,19 @@ function collection(c){
       ['library/case','tickets','专业案例',c.professional],['library/image','image','附图资料',c.illustrated]
     ].map(([path,symbol,title,count])=>`<a href="#${path}">${icon(symbol)}<span>${title}</span><strong>${count}</strong></a>`).join('')}</div>`
 }
-export function renderHelp(el,info,seed,send,user,auth) {
+export function renderHelp(el,info,seed,send,user,auth,linkedTicket,reviewLink) {
   const external=info.llm.available&&info.llm.external
-  const q=seed||{instrument:'awg',model:devices.awg.model,question:'',context:''}
+  let privateSource=!!seed?.privateSource
+  const q=seed?{instrument:seed.instrument,model:seed.model,question:seed.question,context:seed.context}:
+    {instrument:'awg',model:devices.awg.model,question:'',context:''}
   const notes=[]
   const $=selector=>el.querySelector(selector)
-  let unmount,detachVoice
+  let unmount,detachVoice,detachFeedback,detachResearch
   function leave(){
+    detachFeedback?.()
+    detachFeedback=null
+    detachResearch?.()
+    detachResearch=null
     unmount?.()
     unmount=null
     detachVoice?.()
@@ -57,38 +66,46 @@ export function renderHelp(el,info,seed,send,user,auth) {
       <div class="help-grid">
         <form id="ask" class="stack card">
           <div class="pair"><label class="field">仪器类别<select name="instrument">${deviceList(q.instrument)}</select></label>
-          <label class="field">具体型号<input maxlength="200" name="model" placeholder="可留空或手动填写" list="models" value="${esc(q.model)}"></label><datalist id="models"></datalist></div>
+          <label class="field"><span data-model-label>具体型号</span><input maxlength="200" name="model" list="models" value="${esc(q.model)}"></label><datalist id="models"></datalist></div>
+          <p class="muted small" data-custom hidden>请按实验室建档时的写法填写名称和型号。仅在本机匹配完整名称与型号相同的记录。登录后可用实验室审核的资料。</p>
           <label class="field">问题描述<textarea required name="question" maxlength="4000" rows="3" placeholder="仪器出现了什么异常？请写出预期结果、实际读数或错误代码。">${esc(q.question)}</textarea></label>
           <div id="intake"></div>
           <label class="field">实验条件 <span class="muted">（选填）</span><textarea rows="2" name="context" maxlength="4000" placeholder="例如频率、接线方式、负载和已尝试的操作">${esc(q.context)}</textarea></label>
-          ${external?'<label class="check"><input type="checkbox" name="allow_external">本次允许向 OpenAI 发送问题、实验条件和候选资料摘要</label>':''}
+          ${privateSource?'<p class="small muted">已带入实验室资料，本次仅在本机排查。</p>':
+            external?'<label class="check"><input type="checkbox" name="allow_external">本次允许向 OpenAI 发送问题、实验条件和候选资料摘要</label>':''}
           <div class="split actions"><button class="plain" type="button" id="manual-ticket">${icon('tickets')} 直接提交工单</button>
           <button class="btn primary" type="submit">开始排查 ${icon('arrow')}</button></div>
         </form>${examples()}</div>
-      <div class="topics">${Object.entries(devices).slice(1).map(([key,d])=>topic(d,key)).join('')}</div>
+      <div class="topics">${Object.entries(devices).slice(1).filter(([,d])=>d.example).map(([key,d])=>topic(d,key)).join('')}</div>
       ${collection(info.counts)}`
     const form=$('#ask')
     function models(){
       const d=devices[form.instrument.value]
-      $('#models').innerHTML=[d.model,d.other].filter(Boolean).map(v=>`<option value="${esc(v)}"></option>`).join('')
+      const custom=form.instrument.value==='custom'
+      const options=custom?(info.custom_models||[]):[d.model,d.other]
+      $('[data-model-label]').textContent=custom?'仪器名称和型号':'具体型号'
+      $('[data-custom]').hidden=!custom
+      form.model.placeholder=custom?'例如 光谱仪 SP-120':'可留空或手动填写'
+      form.model.required=custom
+      $('#models').innerHTML=options.filter(Boolean).map(v=>`<option value="${esc(v)}"></option>`).join('')
+      observations(q.observations||[])
     }
     models()
     form.instrument.onchange=()=>{form.model.value=devices[form.instrument.value].model;models()}
     function observations(items){
       q.observations=items
       if(form.allow_external){
-        form.allow_external.disabled=!!items.length
-        if(items.length)form.allow_external.checked=false
+        form.allow_external.disabled=!!items.length||form.instrument.value==='custom'
+        if(form.allow_external.disabled)form.allow_external.checked=false
       }
     }
-    observations(q.observations||[])
     unmount=mountIntake($('#intake'),form,observations,q.observations)
     function read(){
       if(!form.reportValidity())return false
       // Whitelist controls. File inputs, draft values and transcripts stay out of /ask.
       Object.assign(q,{instrument:form.instrument.value,model:form.model.value,question:form.question.value,
         context:form.context.value,setup:'',load:'',origin:'',
-        allow_external:!q.observations.length&&!!form.allow_external?.checked})
+        allow_external:!privateSource&&form.instrument.value!=='custom'&&!q.observations.length&&!!form.allow_external?.checked})
       q.question=q.question.trim()
       q.model=q.model.trim()
       notes.length=0
@@ -106,6 +123,7 @@ export function renderHelp(el,info,seed,send,user,auth) {
       button.onclick=()=>{
         const key=button.dataset.demo
         if((form.question.value.trim()||form.context.value.trim()||q.observations.length||$('#intake').classList.contains('in-open'))&&!confirm('使用示例会替换当前输入，继续吗？'))return
+        privateSource=false
         Object.assign(q,{instrument:key,model:devices[key].model,question:devices[key].example,context:'',observations:[],setup:'',load:'',origin:'',allow_external:false})
         notes.length=0
         ask()
@@ -113,6 +131,7 @@ export function renderHelp(el,info,seed,send,user,auth) {
     }
   }
   function clear(){
+    privateSource=false
     Object.assign(q,{question:'',context:'',observations:[],allow_external:false,setup:'',origin:'',load:''})
     notes.length=0
     start()
@@ -134,20 +153,26 @@ export function renderHelp(el,info,seed,send,user,auth) {
       const answer=await api('/api/ask',q)
       if(!result.isConnected)return
       const {kind,title,body,prompt,sources,mode}=answer
+      const showTools=!answer.safety_stop&&kind!=='ask'
       const main=sources[0]
       const badge={rules:'条件判断',retrieval:'资料检索',model:'模型选取依据'}[mode]
       result.innerHTML=`<section class="card stack response ${kind}">
         <div class="toolbar muted small">${icon(kind==='guide'?'shield':kind==='ask'?'chat':'tickets')}
           ${badge} ${kind==='guide'||kind==='comparison'?tag(main):''}</div>
         <h2>${esc(title)}</h2>${kind==='comparison'?'<strong>外部案例仅供对照，尚未经本实验室复测。</strong>':''}<p class="pre">${esc(body)}</p>
+        ${assessmentHTML(answer)}
         ${kind==='guide'||kind==='comparison'?`<div class="scope-note"><strong>适用条件</strong>${esc(main.conditions)}</div><p class="muted small">${esc(main.evidence)} · ${esc(main.source_title)} ${esc(main.page)}</p>`:''}
         ${prompt?`<div class="toolbar">${Object.entries(prompt.options).map(([k,v])=>`<button class="btn choice" data-answer="${k}">${esc(v)}</button>`).join('')}</div>`:''}
         <div class="toolbar"><button class="plain" id="read-aloud" hidden>朗读回答</button>
           <button class="plain" id="stop-reading" hidden>停止朗读</button></div>
-        <div class="toolbar"><button class="btn ${kind==='refer'?'primary':''}" id="submit">${icon('tickets')} ${kind==='guide'?'记录结果或转交工程师':'转交工程师'}</button></div>
+        <div class="toolbar"><button class="btn ${kind==='refer'?'primary':''}" id="submit">${icon('tickets')} 转交工程师</button>
+          ${answer.report?'':'<button class="plain" id="save-report">保存排查记录</button>'}</div>
         </section>
+        ${showTools?'<div id="answer-feedback"></div>':''}
         ${reportCard(answer.report)}
-        ${sources.length?`<h2>${kind==='guide'?'回答依据':kind==='comparison'?'案例出处':'相关线索'}</h2><div class="card flush">${sources.map((r,i)=>record(r,i===0)).join('')}</div>`:''}`
+        ${sources.length?`<h2>${kind==='guide'?'回答依据':kind==='comparison'?'案例出处':'相关线索'}</h2><div class="card flush">${sources.map((r,i)=>record(r,i===0)).join('')}</div>`:''}
+        ${answer.leads?.length?`<h2>实验室补充资料</h2><div class="card flush">${answer.leads.map(r=>record(r)).join('')}</div>`:''}
+        ${showTools?`<details class="card research-more"><summary>${icon('research')} 继续查找文献和网页</summary><div id="more-sources"></div></details>`:''}`
       const reading=$('#read-aloud'), stop=$('#stop-reading')
       const speech=title+'。'+body
       const detect=()=>{reading.hidden=!canSpeak(speech)}
@@ -162,6 +187,18 @@ export function renderHelp(el,info,seed,send,user,auth) {
       const save=$('#save-report')
       if(save)save.onclick=()=>saveReport(q,notes,answer)
       $('#submit').onclick=()=>{stopSpeech();send(q,notes,answer)}
+      if(showTools){
+        detachFeedback=mountFeedback($('#answer-feedback'),{q,answer,user,auth,
+          onTicket:fields=>{stopSpeech();send(q,notes,answer,fields)}})
+        const more=$('.research-more')
+        more.ontoggle=()=>{
+          if(!more.open||!more.isConnected||detachResearch)return
+          detachResearch=renderResearch($('#more-sources'),{
+            question:{instrument:q.instrument,model:q.model},user,info,
+            onTicket:item=>linkedTicket(item,q,notes,answer),onSave:reviewLink
+          })
+        }
+      }
       for(const button of result.querySelectorAll('[data-answer]')){
         button.onclick=()=>{
           const value=button.dataset.answer

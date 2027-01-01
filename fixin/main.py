@@ -6,13 +6,17 @@ from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from . import __version__, attachments, auth, dictation, extraction, intake, models, workflow
+from . import (__version__, attachments, auth, curator, dictation, documents, extraction,
+               feedback, intake, models, research, trust, workflow)
 from .db import Base, ROOT, engine, get_db
 from .diagnose import Question, diagnose
-from .library import DATA, DOCUMENTS, has_manual, load_json, load_sources, sources, statistics
+from .instruments import custom_models
+from .library import (DATA, DOCUMENTS, TicketSearch, has_manual, load_json,
+                      load_sources, sources, statistics, ticket_references)
 
 
 @asynccontextmanager
@@ -27,7 +31,7 @@ async def lifespan(app):
 app = FastAPI(title="Fixin", version=__version__, lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1"] +
                    [x for x in os.getenv("FIXIN_EXTRA_HOSTS", "").split(",") if x])
-for module in (auth, workflow, attachments, extraction, intake, dictation):
+for module in (auth, workflow, attachments, extraction, intake, dictation, research, curator, feedback, documents):
     app.include_router(module.router)
 
 manual_text = load_json(DATA / "manual-text.json") if (DATA / "manual-text.json").exists() else {}
@@ -41,9 +45,12 @@ async def protect(request: Request, call_next):
             return JSONResponse({"detail": "请求来源不符。"}, 403)
         if request.headers.get("sec-fetch-site") == "cross-site":
             return JSONResponse({"detail": "不允许跨站写入。"}, 403)
+        # Only manual uploads need space beyond the existing intake limit.
+        upload = request.method == "POST" and request.url.path == "/api/documents"
+        limit = (26 if upload else 6) * 1024 * 1024
         length = request.headers.get("content-length", "")
         if (len(request.headers.getlist("content-length")) != 1 or not length.isascii()
-                or not length.isdigit() or len(length) > 10 or int(length) > 6 * 1024 * 1024):
+                or not length.isdigit() or len(length) > 10 or int(length) > limit):
             return JSONResponse({"detail": "请检查请求大小。"}, 413)
     response = await call_next(request)
     response.headers["X-Content-Type-Options"] = "nosniff"
@@ -51,7 +58,10 @@ async def protect(request: Request, call_next):
     response.headers["Permissions-Policy"] = "microphone=(self)"
     response.headers["X-Frame-Options"] = "SAMEORIGIN"
     if request.url.path.startswith("/api/"):
-        response.headers["Cache-Control"] = "no-store"
+        private = "private" in response.headers.get("Cache-Control", "")
+        response.headers["Cache-Control"] = "private, no-store" if private else "no-store"
+    elif request.url.path.startswith("/static/"):
+        response.headers["Cache-Control"] = "no-cache"
     if response.headers.get("content-type", "").startswith("text/html"):
         response.headers["Content-Security-Policy"] = (
             "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'self'; "
@@ -67,13 +77,35 @@ async def invalid_input(request, exc):
 
 @app.get("/api/info")
 def info(user=Depends(auth.optional_user), db: Session = Depends(get_db)):
-    return {"name": "Fixin", "version": __version__, "llm": models.info(), "counts": statistics(sources(db, user is not None)),
+    visible = sources(db, user is not None)
+    return {"name": "Fixin", "version": __version__, "llm": models.info(), "counts": statistics(visible),
+            "custom_models": custom_models(visible),
             "pages": {key: len(pages) for key, pages in manual_text.items() if pages and has_manual(key)}}
 
 
 @app.get("/api/library")
 def library(user=Depends(auth.optional_user), db: Session = Depends(get_db)):
-    return {"records": sources(db, user is not None)}
+    return {"records": [trust.decorate(row) for row in sources(db, user is not None)]}
+
+
+@app.post("/api/tickets/{ticket_id}/references")
+def references(ticket_id: str, query: TicketSearch, user=Depends(auth.engineer_required),
+               db: Session = Depends(get_db)):
+    ticket = workflow._get_ticket(db, user, ticket_id)
+    if ticket.status not in {"open", "draft"}:
+        raise HTTPException(409, "工单已结案，请刷新工单。")
+    return ticket_references(db, ticket, query)
+
+
+class ManualQuery(BaseModel):
+    q: str = Field(min_length=2, max_length=100)
+    instrument: str = Field(default="", max_length=30)
+
+
+@app.post("/api/manuals/search")
+def search_manuals(query: ManualQuery):
+    # Use the body for searches from the site to avoid logging user terms in access URLs.
+    return search_pages(query.q, query.instrument)
 
 
 @app.get("/api/manuals/search")
@@ -105,16 +137,26 @@ def manual(instrument: str):
 
 @app.post("/api/ask")
 def ask(question: Question, user=Depends(auth.optional_user), db: Session = Depends(get_db)):
-    if question.observations:
+    if question.observations or question.instrument == "custom":
         question.allow_external = False
     if question.allow_external and not user and models.info()["external"]:
         raise HTTPException(401, "请登录后使用外部模型。")
-    return diagnose(question, sources(db, user is not None))
+    result = diagnose(question, sources(db, user is not None))
+    result["sources"] = [trust.decorate(row) for row in result["sources"]]
+    result["leads"] = [trust.decorate(row) for row in result.get("leads", [])]
+    result["feedback_token"] = feedback.issue_token(question, result, user)
+    return result
 
 
 @app.get("/examples/waveform.csv")
 def waveform_example():
     return FileResponse(ROOT / "examples" / "waveform.csv", media_type="text/csv")
+
+
+@app.get("/examples/training-manual.md")
+def training_manual():
+    return FileResponse(ROOT / "examples" / "training-manual.md", media_type="text/plain",
+                        filename="training-manual.md")
 
 
 @app.get("/")
