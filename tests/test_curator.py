@@ -1,5 +1,6 @@
 """Reviewer decisions must affect the local library without exposing the review desk."""
 
+import re
 from uuid import uuid4
 
 import pytest
@@ -77,6 +78,33 @@ def lab(tmp_path, monkeypatch):
         for client in clients:
             client.close()
         engine.dispose()
+
+
+def test_portal_serves_current_ui_without_granting_data_access(lab, tmp_path):
+    from fixin.main import UI_PATH, ui_prefix
+
+    admin, engineer, member, guest, _ = lab
+    for route in ("/", "/engineer", "/static/index.html"):
+        shell = guest.get(route)
+        assert shell.status_code == 200
+        assert "no-store" in shell.headers["cache-control"]
+        paths = re.findall(r'(?:src|href)="([^"]+)"', shell.text)
+        assert f"{UI_PATH}/app.js" in paths and f"{UI_PATH}/app.css" in paths
+        assert all(path.startswith(UI_PATH + "/") for path in paths)
+    for path in [*paths, UI_PATH + "/curator.js", UI_PATH + "/document-upload.css"]:
+        asset = guest.get(path)
+        assert asset.status_code == 200 and "no-cache" in asset.headers["cache-control"]
+    assert guest.get(DESK).status_code == 401
+    assert member.get(DESK).status_code == 403
+    assert admin.get(DESK).status_code == engineer.get(DESK).status_code == 200
+
+    # Changing only a nested dependency must also invalidate the entry module.
+    (tmp_path / "app.js").write_text("import './curator.js'")
+    child = tmp_path / "curator.js"
+    child.write_text("export const nav = 'old'")
+    old = ui_prefix(tmp_path)
+    child.write_text("export const nav = 'new'")
+    assert ui_prefix(tmp_path) != old
 
 
 def rows(client, path="/api/library"):

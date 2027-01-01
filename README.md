@@ -8,7 +8,7 @@ The interface and case summaries are in Simplified Chinese. Search supports Chin
 
 ## Version 0.4.5 · Engineering portal
 
-Use the same website for customer support and engineering review. Once the [local server](#run-locally) is running, open the [engineering portal](http://127.0.0.1:8877/#curator) with an engineer or administrator account. See the [two-account walkthrough](docs/phase45.md) and [integration checks](docs/phase45-checks.md).
+Use the same website for customer support and engineering review. Once the [local server](#run-locally) is running, open the [engineering portal](http://127.0.0.1:8877/engineer) with an engineer or administrator account. See the [two-account walkthrough](docs/phase45.md) and [integration checks](docs/phase45-checks.md).
 
 - Archive manuals and related documents, find a passage in the extracted text and publish selected summaries or Q&A. Each upload can be up to 25 MiB. Original files remain restricted to reviewers. Some files allow text-only archival.
 - Collect important links manually, or look for papers and answers online after checking the outgoing terms. The optional search providers are independent of the language model. Set `FIXIN_RESEARCH=off` to keep searches local.
@@ -110,7 +110,7 @@ Fixin 是面向物理实验室的本地仪器排障工具。系统按型号和�
 
 ### 第 4.5 阶段 · 工程师后台
 
-打开[知识管理](http://127.0.0.1:8877/#curator)，从一个入口管理四类资料。可用[演示手册](examples/training-manual.md)和[双账号演示说明](docs/phase45.md)从头试一次。
+打开[工程师后台](http://127.0.0.1:8877/engineer)，从一个入口管理四类资料。可用[演示手册](examples/training-manual.md)和[双账号演示说明](docs/phase45.md)从头试一次。
 
 | 入口 | 操作 | 其他成员能看到什么 |
 | --- | --- | --- |

@@ -1,10 +1,11 @@
 """Fixin API, served on loopback by default."""
 from contextlib import asynccontextmanager
+import hashlib
 import os
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
@@ -60,8 +61,8 @@ async def protect(request: Request, call_next):
     if request.url.path.startswith("/api/"):
         private = "private" in response.headers.get("Cache-Control", "")
         response.headers["Cache-Control"] = "private, no-store" if private else "no-store"
-    elif request.url.path.startswith("/static/"):
-        response.headers["Cache-Control"] = "no-cache"
+    elif request.url.path.startswith(("/static/", "/ui/")):
+        response.headers.setdefault("Cache-Control", "no-cache")
     if response.headers.get("content-type", "").startswith("text/html"):
         response.headers["Content-Security-Policy"] = (
             "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'self'; "
@@ -159,11 +160,30 @@ def training_manual():
                         filename="training-manual.md")
 
 
+def ui_prefix(directory):
+    # Version the entire import graph, including relative ES modules and CSS imports.
+    # A query on the HTML document alone leaves previously cached modules intact.
+    digest = hashlib.sha256()
+    for path in sorted(directory.iterdir()):
+        if path.is_file() and (path.name == "index.html" or path.suffix in {".js", ".css", ".svg"}):
+            digest.update(path.name.encode())
+            digest.update(hashlib.sha256(path.read_bytes()).digest())
+    return "/ui/" + digest.hexdigest()[:16]
+
+
+STATIC = ROOT / "static"
+UI_PATH = ui_prefix(STATIC)
+INDEX = (STATIC / "index.html").read_text(encoding="utf-8").replace("/static/", UI_PATH + "/")
+
+
 @app.get("/")
+@app.get("/engineer")
+@app.get("/static/index.html")
 def index():
-    return FileResponse(ROOT / "static" / "index.html", headers={"Cache-Control": "no-cache"})
+    return HTMLResponse(INDEX, headers={"Cache-Control": "no-store"})
 
 
 if (DATA / "evidence").is_dir():
     app.mount("/evidence", StaticFiles(directory=DATA / "evidence"))
-app.mount("/static", StaticFiles(directory=ROOT / "static"))
+app.mount(UI_PATH, StaticFiles(directory=STATIC), name="ui")
+app.mount("/static", StaticFiles(directory=STATIC))

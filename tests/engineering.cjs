@@ -20,6 +20,11 @@ async function open(browser,width){
   page.on('response',r=>{if(r.status()>=400)errors.push([r.status(),r.url()])})
   await page.route('**/*',route=>{
     const url=route.request().url()
+    // Model a browser that still has the old pre-portal front end cached.
+    if(url.startsWith(base+'/static/')&&/\.(js|css)(\?|$)/.test(url)){
+      errors.push('Requested an unversioned stylesheet or module')
+      return route.abort()
+    }
     if(url.startsWith(base+'/')&&!url.includes(restricted))return route.continue()
     errors.push('Unexpected request')
     return route.abort()
@@ -94,13 +99,31 @@ async function run(){
   const c=sel=>client.locator(sel)
   try{
     assert.equal((await (await admin.request.get(base+'/api/me')).json()).needs_setup,true)
-    await admin.goto(base+'/#curator')
+    await admin.goto(base+'/engineer')
     await a('#main .empty button').click()
     await a('#auth [name=name]').fill('演示管理员')
     await a('#auth [name=password]').fill(randomUUID())
     await a('#auth .primary').click()
     await a('.cd-desk').waitFor()
     await view(admin,'engineer-empty')
+    await admin.goto(base+'/')
+    await a('#ask').waitFor()
+    const portal=admin.getByRole('navigation').getByRole('link',{name:'工程师后台',exact:true})
+    for(const width of [320,390,780,781,892,980,981,1400]){
+      await admin.setViewportSize({width,height:800})
+      assert(await portal.isVisible(),String(width))
+      assert(await portal.evaluate(el=>{
+        const rect=el.getBoundingClientRect()
+        return rect.x>=0&&rect.right<=innerWidth&&rect.y>=0&&rect.bottom<=innerHeight
+          &&el.scrollWidth<=el.clientWidth&&document.documentElement.scrollWidth<=innerWidth
+      }), 'Portal link cropped at '+width)
+      if(width===892)await view(admin,'portal-navigation')
+    }
+    await admin.setViewportSize({width:892,height:800})
+    await portal.click()
+    await a('.cd-desk').waitFor()
+    await view(admin,'portal-workspace')
+    await admin.setViewportSize({width:1400,height:900})
     // Browser history must not silently discard an engineer's pending edits.
     await a('[data-create]').click()
     await a('.ce-draft [name=title]').fill('尚未归档的教学资料')
@@ -132,6 +155,10 @@ async function run(){
     assert.equal((await registered.json()).user.role,'user')
     await client.goto(base+'/#curator')
     await c('#main .empty').waitFor()
+    assert.equal(await c('nav a[href="#curator"]').count(),0)
+    await client.goto(base+'/engineer')
+    await c('#main .empty').waitFor()
+    assert.equal(await c('nav a[href="#curator"]').count(),0)
     assert.equal(await c('[data-create]').count(),0)
     await c('nav a[href="#help"]').click()
     await c('#ask [name=instrument]').selectOption('custom')

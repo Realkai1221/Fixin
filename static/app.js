@@ -11,7 +11,7 @@ const $ = selector=>document.querySelector(selector)
 const dialog=$('#dialog')
 const roles={admin:'管理员',engineer:'工程师',user:'实验用户'}
 let session,info,seed,reference,dispose
-const path=()=>location.hash.substring(1).split('/')
+const path=()=>(location.hash.slice(1)||(location.pathname==='/engineer'?'curator':'help')).split('/')
 const active=()=>path()[0]||'help'
 const reviewer=()=>['admin','engineer'].includes(session.user?.role)
 const staffTitles={curator:'知识管理',documents:'手册与文件',tickets:'客户工单',team:'成员管理'}
@@ -19,15 +19,15 @@ const staffTitles={curator:'知识管理',documents:'手册与文件',tickets:'�
 function chrome(){
   const {user}=session,{llm}=info
   const nav={help:'仪器排障',library:'资料库',manuals:'仪器手册',research:'联网检索'}
-  const staff=reviewer()?{...staffTitles}:{}
+  const staff=reviewer()?{...staffTitles,curator:'工程师后台'}:{}
   if(!reviewer())nav.tickets='我的工单'
   if(user?.role!=='admin')delete staff.team
   const links=items=>Object.entries(items).map(([key,label])=>
     `<a href="#${key}" ${key===active()?'aria-current="page"':''}>${icon(key)}${label}</a>`).join('')
   const model=llm.available?(llm.external?'外部模型可选':'本地模型已连接'):'本地资料检索'
-  $('#side').innerHTML=`<a class="logo" href="#help"><img width="36" height="36" alt="" src="/static/fixin.svg">Fixin</a>
+  $('#side').innerHTML=`<a class="logo" href="#help"><img width="36" height="36" alt="" src="${new URL('./fixin.svg',import.meta.url)}">Fixin<small>v${esc(info.version)}</small></a>
     <nav aria-label="主导航">${links(nav)}
-      ${reviewer()?`<span class="nav-caption">工程师后台</span>${links(staff)}`:''}</nav>
+      ${reviewer()?`<span class="nav-divider" aria-hidden="true"></span>${links(staff)}`:''}</nav>
     <footer><span><i></i>${model}</span><small>${esc(llm.available?llm.model:'检索模式')} · v${esc(info.version)}</small></footer>`
   const title=Object.hasOwn(nav,active())?nav[active()]:(Object.hasOwn(staffTitles,active())?staffTitles[active()]:'仪器排障')
   const backstage=Object.hasOwn(staff,active())
